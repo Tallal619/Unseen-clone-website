@@ -1,103 +1,96 @@
-import Image from "next/image";
+"use client";
+
+import { useLayoutEffect, useRef, useState, useEffect } from "react";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import dynamic from "next/dynamic";
+import EyesGate from "@/components/EyesGate";
+import { Howl } from "howler";
+import HeroSection from "@/components/HeroSection";
+import FlyingPosters from "@/components/FlyingPosters";
+
+const Scene = dynamic(() => import("@/components/Scene"), { ssr: false });
+gsap.registerPlugin(ScrollTrigger);
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.js
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const root = useRef(null);
+  const [gateOpen, setGateOpen] = useState(false);
+  const soundRef = useRef(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+  // Build the ambient audio (optional). Put /public/ambient.mp3 or remove Howler entirely.
+  useEffect(() => {
+    soundRef.current = new Howl({
+      src: ["/ambient.mp3"],
+      loop: true,
+      volume: 0.35,
+      html5: true,
+    });
+    return () => soundRef.current?.unload();
+  }, []);
+
+  function handleEnter(withAudio) {
+    setGateOpen(true);
+    if (withAudio) {
+      // start audio right after the UI swaps
+      setTimeout(() => soundRef.current?.play(), 80);
+      // persist is fine, but we no longer auto-read it on load
+      try { localStorage.setItem("unseen-audio", "on"); } catch {}
+    } else {
+      try { localStorage.setItem("unseen-audio", "off"); } catch {}
+    }
+  }
+
+  // ⚠️ IMPORTANT: Do NOT auto-open from localStorage.
+  // The previous auto-restore block is intentionally removed so the gate always shows on hard refresh.
+
+  // Animations after gate opens
+  useLayoutEffect(() => {
+    if (!gateOpen) return;
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({ defaults: { ease: "power2.out" } });
+      tl.fromTo(".hero-title", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.65 })
+        .fromTo(".hero-sub", { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55 }, "-=0.35");
+
+      ScrollTrigger.create({
+        trigger: ".pin",
+        start: "top top",
+        end: "+=200vh",
+        pin: true,
+        scrub: 0.8,
+        onUpdate: (self) => gsap.to(".parallax", { yPercent: -20 * self.progress }),
+      });
+    }, root);
+    return () => ctx.revert();
+  }, [gateOpen]);
+
+  // Show gate until user clicks "Enter"
+  if (!gateOpen) {
+    return <EyesGate onEnter={handleEnter} className="z-[999]" />;
+  }
+
+  return (
+    <div ref={root} className="min-h-screen bg-neutral-950 text-neutral-100">
+      {/* HERO SECTION */}
+      <div style={{ height: "100vh" }}>
+        <HeroSection />
+      </div>
+
+      {/* FLYING POSTERS SECTION */}
+      <div style={{ height: "150vh", position: "relative" }}>
+        <FlyingPosters
+          items={[
+            'https://picsum.photos/500/500?grayscale',
+            'https://picsum.photos/600/600?grayscale',
+            'https://picsum.photos/400/400?grayscale',
+             'https://picsum.photos/500/500?grayscale',
+            'https://picsum.photos/600/600?grayscale',
+            'https://picsum.photos/400/400?grayscale',
+             'https://picsum.photos/500/500?grayscale',
+            'https://picsum.photos/600/600?grayscale',
+            'https://picsum.photos/400/400?grayscale',
+          ]}
+        />
+      </div>
     </div>
   );
 }
